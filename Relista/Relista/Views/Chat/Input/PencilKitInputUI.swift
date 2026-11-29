@@ -13,7 +13,7 @@ struct PencilKitInputUI: View {
     @State var showModelPickerSheet = false
     @State var showModelPickerPopOver = false
     @Binding var conversationID: UUID
-    @Binding var inputMessage: String
+    @Bindable var draft: ChatDraft
     @Binding var selectedAgent: UUID?
     @Binding var selectedModel: String
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
@@ -37,7 +37,7 @@ struct PencilKitInputUI: View {
     }
     
     private var liquidGlassTint: Color{
-        switch (colorScheme, inputMessage.isEmpty) {
+        switch (colorScheme, draft.text.isEmpty) {
             // YOU CAN HAVE MULTIPLE PROPERTIES IN A SWITCH STATEMENT?! Absolute cinema
             case (.dark, true):  return Color.black.opacity(0)
             case (.dark, false): return Color.black.opacity(0.7)
@@ -59,7 +59,7 @@ struct PencilKitInputUI: View {
                         Button {
                             withAnimation(.bouncy(duration: 0.3)) {
                                 editingMessage = nil
-                                inputMessage.removeAll()
+                                draft.text.removeAll()
                                 pendingAttachments = []
                             }
                         } label: {
@@ -135,7 +135,7 @@ struct PencilKitInputUI: View {
         .onChange(of: selectedAgent, refreshPlaceHolder)
         .onChange(of: editingMessage) { _, newValue in
             guard let msg = newValue else { return }
-            inputMessage = msg.text
+            draft.text = msg.text
             let attachments = msg.attachmentLinks.compactMap { filename -> PendingAttachment? in
                 guard let data = AttachmentManager.loadImage(filename: filename, for: conversationID) else { return nil }
                 let ext = (filename as NSString).pathExtension.isEmpty ? "jpg" : (filename as NSString).pathExtension
@@ -177,7 +177,7 @@ struct PencilKitInputUI: View {
                         feedbackGenerator.notificationOccurred(.success)
                     }
                     let input = text
-                    inputMessage = ""
+                    draft.text = ""
                     DispatchQueue.main.async {
                         // force render refresh to prevent a bug where the placeholder text isn't showing up and the blinking cursor disappears
                     }
@@ -214,7 +214,7 @@ struct PencilKitInputUI: View {
         let chat = chatCache.getChat(for: conversationID)
         if !chat.isGenerating{
             placeHolder = ChatPlaceHolders.returnAppropriatePlaceholder(agentUUID: selectedAgent)
-            if (inputMessage != ""){
+            if (draft.text != ""){
                 // Dismiss software keyboard while keeping hardware keyboard functional
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                 
@@ -222,8 +222,8 @@ struct PencilKitInputUI: View {
                     let feedbackGenerator = UINotificationFeedbackGenerator()
                     feedbackGenerator.notificationOccurred(.warning)
                 }
-                let input = inputMessage
-                inputMessage = ""
+                let input = draft.text
+                draft.text = ""
                 DispatchQueue.main.async {
                 }
                 

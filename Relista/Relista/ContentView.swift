@@ -16,7 +16,6 @@ extension Notification.Name {
 struct ContentView: View {
     // Scene-persisted drafts — survive memory eviction and scene restoration.
     @SceneStorage("content.conversationID") private var persistedConversationIDString: String = ""
-    @SceneStorage("content.inputMessage") private var inputMessage: String = ""
     @SceneStorage("content.selectedAgentID") private var selectedAgentIDString: String = ""
     @SceneStorage("content.selectedModel") private var selectedModel: String = ModelList.placeHolderModel
     @SceneStorage("content.shownContentType") private var shownContentTypeRaw: String = ContentType.chat.rawValue
@@ -60,6 +59,9 @@ struct ContentView: View {
     // scene-stored per user request — they reset between launches.
     @State private var editingMessage: Message? = nil
     @State private var pendingAttachments: [PendingAttachment] = []
+    // Typed text. Observable object (not SceneStorage/Binding) so keystrokes
+    // don't invalidate this view; persisted by ChatDraftPersister.
+    @State private var draft = ChatDraft()
     
     @State var showInkingInput = false
 
@@ -105,7 +107,7 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
             default:
-                ChatWindow(conversationID: $selectedConversationID, inputMessage: $inputMessage, selectedAgent: selectedAgent, selectedModel: $selectedModel, editingMessage: $editingMessage, pendingAttachments: $pendingAttachments, useInkingInput: $showInkingInput)
+                ChatWindow(conversationID: $selectedConversationID, draft: draft, selectedAgent: selectedAgent, selectedModel: $selectedModel, editingMessage: $editingMessage, pendingAttachments: $pendingAttachments, useInkingInput: $showInkingInput)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
                     .toolbar(){
@@ -125,6 +127,7 @@ struct ContentView: View {
             }
         }
         .animation(.default, value: shownContentType.wrappedValue)
+        .background { ChatDraftPersister(draft: draft) }
         .onReceive(NotificationCenter.default.publisher(for: .createNewChat)) { _ in
             createNewChat()
         }

@@ -11,7 +11,7 @@ struct PromptField: View {
     @State var showModelPickerSheet = false
     @State var showModelPickerPopOver = false
     @Binding var conversationID: UUID
-    @Binding var inputMessage: String
+    @Bindable var draft: ChatDraft
     @Binding var selectedAgent: UUID?
     @Binding var selectedModel: String
     #if os(macOS)
@@ -49,7 +49,7 @@ struct PromptField: View {
     }
     
     private var liquidGlassTint: Color{
-        switch (colorScheme, inputMessage.isEmpty) {
+        switch (colorScheme, draft.text.isEmpty) {
             // YOU CAN HAVE MULTIPLE PROPERTIES IN A SWITCH STATEMENT?! Absolute cinema
             case (.dark, true):  return Color.black.opacity(0)
             case (.dark, false): return Color.black.opacity(0.7)
@@ -74,7 +74,7 @@ struct PromptField: View {
                     Button {
                         withAnimation(.bouncy(duration: 0.3)) {
                             editingMessage = nil
-                            inputMessage.removeAll()
+                            draft.text.removeAll()
                             pendingAttachments = []
                         }
                     } label: {
@@ -93,7 +93,7 @@ struct PromptField: View {
             }
             #if os(iOS)
             PasteAwareTextField(
-                text: $inputMessage,
+                text: $draft.text,
                 placeholder: $placeHolder,
                 onSubmit: sendMessage,
                 onImagePaste: { attachment in
@@ -105,14 +105,14 @@ struct PromptField: View {
             //.blocksHorizontalSidebarGesture()
             #else
             ZStack(alignment: .topLeading) {
-                if inputMessage.isEmpty {
+                if draft.text.isEmpty {
                     Text(placeHolder)
                         .font(.system(size: chatFontSize))
                         .padding(.leading, 4)
                         .foregroundStyle(.placeholder)
                         .allowsHitTesting(false)
                 }
-                TextEditor(text: $inputMessage)
+                TextEditor(text: $draft.text)
                     .scrollContentBackground(.hidden)
                     .font(.system(size: chatFontSize))
                     .frame(minHeight: 20, maxHeight: 220)
@@ -160,7 +160,7 @@ struct PromptField: View {
         .onChange(of: selectedAgent, refreshPlaceHolder)
         .onChange(of: editingMessage) { _, newValue in
             guard let msg = newValue else { return }
-            inputMessage = msg.text
+            draft.text = msg.text
             let attachments = msg.attachmentLinks.compactMap { filename -> PendingAttachment? in
                 guard let data = AttachmentManager.loadImage(filename: filename, for: conversationID) else { return nil }
                 let ext = (filename as NSString).pathExtension.isEmpty ? "jpg" : (filename as NSString).pathExtension
@@ -221,7 +221,7 @@ struct PromptField: View {
         let chat = chatCache.getChat(for: conversationID)
         if !chat.isGenerating {
             placeHolder = ChatPlaceHolders.returnAppropriatePlaceholder(agentUUID: selectedAgent)
-            if (inputMessage != ""){
+            if (draft.text != ""){
                 // Dismiss software keyboard while keeping hardware keyboard functional
                 #if os(iOS)
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
@@ -231,8 +231,8 @@ struct PromptField: View {
                     feedbackGenerator.notificationOccurred(.success)
                 }
                 #endif
-                let input = inputMessage
-                inputMessage = ""
+                let input = draft.text
+                draft.text = ""
                 DispatchQueue.main.async {
                     // force render refresh to prevent a bug where the placeholder text isn't showing up and the blinking cursor disappears
                 }
@@ -266,7 +266,7 @@ struct PromptField: View {
         let chat = chatCache.getChat(for: conversationID)
         if !chat.isGenerating{
             placeHolder = ChatPlaceHolders.returnAppropriatePlaceholder(agentUUID: selectedAgent)
-            if (inputMessage != ""){
+            if (draft.text != ""){
                 // Dismiss software keyboard while keeping hardware keyboard functional
                 #if os(iOS)
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
@@ -276,8 +276,8 @@ struct PromptField: View {
                     feedbackGenerator.notificationOccurred(.warning)
                 }
                 #endif
-                let input = inputMessage
-                inputMessage = ""
+                let input = draft.text
+                draft.text = ""
                 DispatchQueue.main.async {
                 }
                 
@@ -465,7 +465,7 @@ class ChatPlaceHolders{
 }
 
 #Preview {
-    //PromptField(conversation: .constant(Conversation(from: <#any Decoder#>)), inputMessage: .constant(""))
+    //PromptField(conversation: .constant(Conversation(from: <#any Decoder#>)), draft.text: .constant(""))
 }
 
 // MARK: - First Responder Helper

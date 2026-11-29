@@ -10,7 +10,7 @@ import SwiftUI
 struct InputUI: View {
     // pass-through
     @Binding var conversationID: UUID
-    @Binding var inputMessage: String
+    let draft: ChatDraft
     @Binding var selectedAgent: UUID?
     @Binding var selectedModel: String
     @Binding var primaryAccentColor: Color
@@ -75,9 +75,9 @@ struct InputUI: View {
 
                     Group{
                         if (!useInkingInput){
-                            PromptField(conversationID: $conversationID, inputMessage: $inputMessage, selectedAgent: $selectedAgent, selectedModel: $selectedModel, primaryAccentColor: $primaryAccentColor, secondaryAccentColor: $secondaryAccentColor, editingMessage: $editingMessage, pendingAttachments: $pendingAttachments, inputFieldNamespace: inputFieldNamespace)
+                            PromptField(conversationID: $conversationID, draft: draft, selectedAgent: $selectedAgent, selectedModel: $selectedModel, primaryAccentColor: $primaryAccentColor, secondaryAccentColor: $secondaryAccentColor, editingMessage: $editingMessage, pendingAttachments: $pendingAttachments, inputFieldNamespace: inputFieldNamespace)
                         } else {
-                            PencilKitInputUI(conversationID: $conversationID, inputMessage: $inputMessage, selectedAgent: $selectedAgent, selectedModel: $selectedModel, primaryAccentColor: $primaryAccentColor, secondaryAccentColor: $secondaryAccentColor, editingMessage: $editingMessage, pendingAttachments: $pendingAttachments, inputFieldNamespace: inputFieldNamespace)
+                            PencilKitInputUI(conversationID: $conversationID, draft: draft, selectedAgent: $selectedAgent, selectedModel: $selectedModel, primaryAccentColor: $primaryAccentColor, secondaryAccentColor: $secondaryAccentColor, editingMessage: $editingMessage, pendingAttachments: $pendingAttachments, inputFieldNamespace: inputFieldNamespace)
                         }
                     }
                     .layoutPriority(1)
@@ -107,7 +107,7 @@ struct InputUI: View {
                         )
                     }
                     #if os(macOS)
-                    PromptField(conversationID: $conversationID, inputMessage: $inputMessage, selectedAgent: $selectedAgent, selectedModel: $selectedModel, primaryAccentColor: $primaryAccentColor, secondaryAccentColor: $secondaryAccentColor, editingMessage: $editingMessage, pendingAttachments: $pendingAttachments, inputFieldNamespace: inputFieldNamespace)
+                    PromptField(conversationID: $conversationID, draft: draft, selectedAgent: $selectedAgent, selectedModel: $selectedModel, primaryAccentColor: $primaryAccentColor, secondaryAccentColor: $secondaryAccentColor, editingMessage: $editingMessage, pendingAttachments: $pendingAttachments, inputFieldNamespace: inputFieldNamespace)
                         .padding(typingBarPaddingMacOS && !isChatBlank ? 16 : 0)
                         /*.shadow(color: focused == .inactive ? .clear : .black.opacity(isChatBlank ? 0.075 : 0.025), radius: focused == .inactive ? 0 : 12)
                         #else
@@ -115,9 +115,9 @@ struct InputUI: View {
                     #elseif os (iOS)
                     Group{
                         if (!useInkingInput){
-                            PromptField(conversationID: $conversationID, inputMessage: $inputMessage, selectedAgent: $selectedAgent, selectedModel: $selectedModel, primaryAccentColor: $primaryAccentColor, secondaryAccentColor: $secondaryAccentColor, editingMessage: $editingMessage, pendingAttachments: $pendingAttachments, inputFieldNamespace: inputFieldNamespace)
+                            PromptField(conversationID: $conversationID, draft: draft, selectedAgent: $selectedAgent, selectedModel: $selectedModel, primaryAccentColor: $primaryAccentColor, secondaryAccentColor: $secondaryAccentColor, editingMessage: $editingMessage, pendingAttachments: $pendingAttachments, inputFieldNamespace: inputFieldNamespace)
                         } else {
-                            PencilKitInputUI(conversationID: $conversationID, inputMessage: $inputMessage, selectedAgent: $selectedAgent, selectedModel: $selectedModel, primaryAccentColor: $primaryAccentColor, secondaryAccentColor: $secondaryAccentColor, editingMessage: $editingMessage, pendingAttachments: $pendingAttachments, inputFieldNamespace: inputFieldNamespace)
+                            PencilKitInputUI(conversationID: $conversationID, draft: draft, selectedAgent: $selectedAgent, selectedModel: $selectedModel, primaryAccentColor: $primaryAccentColor, secondaryAccentColor: $secondaryAccentColor, editingMessage: $editingMessage, pendingAttachments: $pendingAttachments, inputFieldNamespace: inputFieldNamespace)
                         }
                     }
                     .layoutPriority(1)

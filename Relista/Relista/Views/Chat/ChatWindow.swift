@@ -9,7 +9,7 @@ import SwiftUI
 
 struct ChatWindow: View {
     @Binding var conversationID: UUID
-    @Binding var inputMessage: String
+    let draft: ChatDraft
     @Binding var selectedAgent: UUID?
     @Binding var selectedModel: String
     @Binding var editingMessage: Message?
@@ -100,7 +100,7 @@ struct ChatWindow: View {
                             #endif
                         })
                         .compatSafeAreaBar(edge: useInkingInput ? .top : .bottom, spacing: 0){
-                            InputUI(conversationID: $conversationID, inputMessage: $inputMessage, selectedAgent: $selectedAgent, selectedModel: $selectedModel, primaryAccentColor: $primaryAccentColor, secondaryAccentColor: $secondaryAccentColor, editingMessage: $editingMessage, pendingAttachments: $pendingAttachments, useInkingInput: $useInkingInput)
+                            InputUI(conversationID: $conversationID, draft: draft, selectedAgent: $selectedAgent, selectedModel: $selectedModel, primaryAccentColor: $primaryAccentColor, secondaryAccentColor: $secondaryAccentColor, editingMessage: $editingMessage, pendingAttachments: $pendingAttachments, useInkingInput: $useInkingInput)
                         }
                         .animation(.bouncy(duration: 0.6, extraBounce: 0), value: useInkingInput)
                         .onChange(of: conversationID) { _, _ in
