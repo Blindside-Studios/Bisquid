@@ -1,6 +1,27 @@
 [
   {
-    "name": "Z.ai GLM 5.3 (served by Mistral)",
+    "name": "DeepSeek V4.1 Flash 2017",
+    "modelID": "deepseek-v4-1-flash-1017",
+    "provider": "DeepSeek",
+    "family": "DeepSeek",
+    "specifier": "4.1 Flash"
+  },
+  {
+    "name": "Z.ai GLM 5.4",
+    "modelID": "zai-glm-5-4",
+    "provider": "Z.ai",
+    "family": "Z.ai",
+    "specifier": "GLM 5.4"
+  },
+  {
+    "name": "Z.ai GLM 5.3 Flash",
+    "modelID": "zai-glm-5-3-flash",
+    "provider": "Z.ai",
+    "family": "GLM 5.3",
+    "specifier": "Flash"
+  },
+  {
+    "name": "Z.ai GLM 5.3",
     "modelID": "zai-glm-5-3",
     "provider": "Z.ai",
     "family": "Z.ai",
