@@ -10,7 +10,8 @@ import SwiftUI
 struct MessageUser: View {
     let message: Message
     let availableWidth: CGFloat
-    let onEdit: () -> Void
+    /// A binding instead of an onEdit closure, so SwiftUI can skip this row when nothing changed.
+    @Binding var editingMessage: Message?
     let isLastMessage: Bool
     let isChatGenerating: Bool
     @State private var isExpanded: Bool = false
@@ -50,7 +51,7 @@ struct MessageUser: View {
                     if !message.attachmentLinks.isEmpty {
                         AttachmentThumbnailStrip(message: message)
                     }
-                    Text(message.text)
+                    Text(InlineMarkdown.attributed(message.text))
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxHeight: isExpanded ? .infinity : collapsedHeight, alignment: .topLeading)
                         .foregroundStyle(message.role == .system ? Color.orange : Color.primary)
@@ -89,7 +90,7 @@ struct MessageUser: View {
                             .animation(.bouncy(duration: 0.3, extraBounce: 0.05), value: showExpandButton)
                         }
                         .background(
-                            Text(message.text)
+                            Text(InlineMarkdown.attributed(message.text))
                                 .foregroundStyle(.clear)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal)
@@ -128,7 +129,7 @@ struct MessageUser: View {
                                 Label("Copy", systemImage: "doc.on.doc")
                             }
                             Button {
-                                onEdit()
+                                editingMessage = message
                             } label: {
                                 Label("Edit", systemImage: "pencil")
                             }

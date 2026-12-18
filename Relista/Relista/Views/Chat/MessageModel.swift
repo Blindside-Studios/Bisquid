@@ -11,7 +11,6 @@ import Textual
 struct MessageModel: View {
     let message: Message
     let isUsingPencilView: Bool
-    let onRegenerate: () -> Void
 
     @AppStorage("AlwaysShowFullModelMessageToolbar") private var toolbarExpansionPreference: Bool = false
     @ObservedObject private var settings = SyncedSettings.shared
@@ -22,6 +21,13 @@ struct MessageModel: View {
     @State private var showGroundingSheet: Bool = false
 
     @State private var copied = false
+
+    @AppStorage(MessageRenderMode.storageKey) private var defaultRenderMode: MessageRenderMode = .formatted
+    /// Set from the message toolbar; nil follows the default from Settings
+    @State private var renderModeOverride: MessageRenderMode?
+    @State private var showSelectTextSheet = false
+
+    private var renderMode: MessageRenderMode { renderModeOverride ?? defaultRenderMode }
 
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
 
@@ -76,9 +82,7 @@ struct MessageModel: View {
                             if !isUsingPencilView{
                                 switch block {
                                 case .text(let text):
-                                    StructuredText(markdown: displayMarkdown(text),
-                                                   patternOptions: .init(mathExpressions: true))
-                                    .textual.textSelection(.enabled)
+                                    markdownText(text)
                                     .padding(.top, 8)
                                 case .toolUse(let toolBlock):
                                     ToolUseView(toolBlock: toolBlock)
@@ -88,9 +92,7 @@ struct MessageModel: View {
                             } else {
                                 switch block {
                                 case .text(let text):
-                                    StructuredText(markdown: displayMarkdown(text),
-                                                   patternOptions: .init(mathExpressions: true))
-                                    .textual.textSelection(.enabled)
+                                    markdownText(text)
                                     .font(.custom("Georgia", size: pencilViewFontSize))
                                     .padding(.top, 8)
                                 case .toolUse(let toolBlock):
@@ -104,13 +106,9 @@ struct MessageModel: View {
                         }
                     } else {
                         if !isUsingPencilView{
-                            StructuredText(markdown: displayMarkdown(message.text),
-                                           patternOptions: .init(mathExpressions: true))
-                            .textual.textSelection(.enabled)
+                            markdownText(message.text)
                         } else {
-                            StructuredText(markdown: displayMarkdown(message.text),
-                                           patternOptions: .init(mathExpressions: true))
-                            .textual.textSelection(.enabled)
+                            markdownText(message.text)
                             .font(.custom("Georgia", size: pencilViewFontSize))
                         }
                     }
@@ -149,7 +147,43 @@ struct MessageModel: View {
                     .disabled(copied)
                     .buttonStyle(.plain)
                     .labelStyle(.iconOnly)
-                    
+
+                    Menu {
+                        Picker("Rendering", selection: Binding(
+                            get: { renderMode },
+                            set: { renderModeOverride = $0 }
+                        )) {
+                            ForEach(MessageRenderMode.allCases) { mode in
+                                Label(mode.title, systemImage: mode.symbol).tag(mode)
+                            }
+                        }
+                        .pickerStyle(.inline)
+                        #if os(iOS)
+                        Divider()
+                        Button("Select Text…", systemImage: "selection.pin.in.out") {
+                            showSelectTextSheet = true
+                        }
+                        #endif
+                    } label: {
+                        Label("Rendering", systemImage: renderMode.symbol)
+                            .frame(width: 28, height: 28)
+                            .contentShape(Rectangle())
+                            #if os(iOS)
+                            .hoverEffect(.highlight)
+                            #endif
+                            .scaleEffect(0.8)
+                    }
+                    .menuStyle(.button)
+                    .menuIndicator(.hidden)
+                    .buttonStyle(.plain)
+                    .labelStyle(.iconOnly)
+                    .fixedSize()
+                    #if os(iOS)
+                    .sheet(isPresented: $showSelectTextSheet) {
+                        SelectTextSheet(text: copyableText)
+                    }
+                    #endif
+
                     Button {
                         showRegenerateConfirmation.toggle()
                     } label: {
@@ -166,7 +200,7 @@ struct MessageModel: View {
                     #if os(iOS)
                     .confirmationDialog("Regenerate this response?", isPresented: $showRegenerateConfirmation) {
                         Button("Regenerate", role: .destructive) {
-                            onRegenerate()
+                            regenerate()
                         }
                     } message: {
                         Text("Regenerating will delete this message and restart the chat from here")
@@ -178,7 +212,7 @@ struct MessageModel: View {
                                 .lineLimit(nil)
                                 .multilineTextAlignment(.center)
                             Button("Regenerate") {
-                                onRegenerate()
+                                regenerate()
                             }
                         }
                         .frame(width: 250, height: 70)
@@ -309,6 +343,38 @@ struct MessageModel: View {
         }
     }
     
+    @ViewBuilder
+    private func markdownText(_ text: String) -> some View {
+        switch renderMode {
+        case .unformatted:
+            Text(settings.suppressEmDashes ? text.spacingEmDashes() : text)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        case .formatted:
+            Text(InlineMarkdown.attributed(settings.suppressEmDashes ? text.spacingEmDashes() : text))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        case .rich:
+            StructuredText(markdown: displayMarkdown(text), patternOptions: .init(mathExpressions: true))
+                .textual.textSelection(.enabled)
+        }
+    }
+
+    /// Lives here instead of being passed in as a closure: closures can't be compared, so a
+    /// closure property made SwiftUI re-run every row's body whenever ChatWindow's body ran.
+    private func regenerate() {
+        let conversationID = message.conversationID
+        let agent = ChatCache.shared.getConversation(for: conversationID)?.agentUsed
+        ChatCache.shared.regenerateMessage(
+            messageID: message.id,
+            modelName: message.modelUsed,
+            agent: agent,
+            apiKey: KeychainHelper.shared.mistralAPIKey,
+            for: conversationID,
+            tools: ToolRegistry.enabledTools(for: agent, conversationID: conversationID)
+        )
+    }
+
     func formatMessageTimestamp(_ date: Date) -> String {
         let calendar = Calendar.current
 

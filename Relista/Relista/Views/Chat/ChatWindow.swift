@@ -24,7 +24,29 @@ struct ChatWindow: View {
     @State private var scrollWithAnimation = true
     @State private var primaryAccentColor: Color = .clear
     @State private var secondaryAccentColor: Color = .primary
-    @State private var topMessageID: UUID?
+    /// Not observed: written on every scroll frame, must never trigger a body re-run.
+    @State private var scrollTracker = ChatScrollTracker()
+    /// Container height ignoring the keyboard. The tail spacer is sized from this so bringing
+    /// up the keyboard doesn't shrink the content and make the scroll view clamp.
+    @State private var keyboardIndependentHeight: CGFloat = 0
+
+    private static let contentSpace = "chatContent"
+
+    private func contentMaxWidth(for width: CGFloat) -> CGFloat {
+        740 + max(0, (chatFontSize - 13) / (24 - 13)) * (width - 740)
+    }
+
+    @ViewBuilder
+    private func messageRow(_ message: Message, geo: GeometryProxy, lastMessageID: UUID?, lastUserMessageID: UUID?, isGenerating: Bool, tailHeight: CGFloat) -> some View {
+        if message.role == .assistant {
+            MessageModel(message: message, isUsingPencilView: useInkingInput)
+                .frame(minHeight: message.id == lastMessageID ? tailHeight * 0.8 : 0, alignment: .top)
+        } else if message.role == .user || message.role == .system {
+            let isLastUser = message.id == lastUserMessageID
+            MessageUser(message: message, availableWidth: geo.size.width, editingMessage: $editingMessage, isLastMessage: isLastUser, isChatGenerating: isLastUser && isGenerating, primaryAccentColor: primaryAccentColor, secondaryAccentColor: secondaryAccentColor)
+                .frame(minHeight: message.id == lastMessageID ? tailHeight : 0)
+        }
+    }
 
     var body: some View {
         ZStack{
@@ -32,66 +54,59 @@ struct ChatWindow: View {
                 // Access chat directly from cache - it's loaded in .task
                 if let chat = chatCache.loadedChats[conversationID] {
                     let sortedMessages = chat.messages.sorted { $0.timeStamp < $1.timeStamp }
+                    // Computed once per pass instead of once per row
+                    let lastMessageID = sortedMessages.last?.id
+                    let lastUserMessageID = sortedMessages.last(where: { $0.role == .user })?.id
+                    let isGenerating = chat.isGenerating
+                    let tailHeight = keyboardIndependentHeight > 0 ? keyboardIndependentHeight : geo.size.height
                     ScrollViewReader { proxy in
                         ScrollView(.vertical){
                             Group{
                                 if useInkingInput{
                                     if let lastMessage = sortedMessages.last{
                                         if lastMessage.role == .assistant{
-                                            MessageModel(message: lastMessage, isUsingPencilView: useInkingInput, onRegenerate: {
-                                                let model = ModelList.getModelFromSlug(slug: lastMessage.modelUsed)
-                                                var apiKey = KeychainHelper.shared.mistralAPIKey
-                                                chatCache.regenerateMessage(
-                                                    messageID: lastMessage.id,
-                                                    modelName: lastMessage.modelUsed,
-                                                    agent: chatCache.getConversation(for: conversationID)?.agentUsed,
-                                                    apiKey: apiKey,
-                                                    for: conversationID,
-                                                    tools: ToolRegistry.enabledTools(for: chatCache.getConversation(for: conversationID)?.agentUsed, conversationID: conversationID)
-                                                )
-                                            })
+                                            MessageModel(message: lastMessage, isUsingPencilView: useInkingInput)
                                         }
                                     }
                                 } else {
-                                    VStack{
+                                    VStack {
                                         ForEach(sortedMessages){ message in
-                                            if(message.role == .assistant){
-                                                MessageModel(message: message, isUsingPencilView: useInkingInput, onRegenerate: {
-                                                    let model = ModelList.getModelFromSlug(slug: message.modelUsed)
-                                                    var apiKey = KeychainHelper.shared.mistralAPIKey
-                                                    chatCache.regenerateMessage(
-                                                        messageID: message.id,
-                                                        modelName: message.modelUsed,
-                                                        agent: chatCache.getConversation(for: conversationID)?.agentUsed,
-                                                        apiKey: apiKey,
-                                                        for: conversationID,
-                                                        tools: ToolRegistry.enabledTools(for: chatCache.getConversation(for: conversationID)?.agentUsed, conversationID: conversationID)
-                                                    )
-                                                })
-                                                .frame(minHeight: message.id == sortedMessages.last!.id ? geo.size.height * 0.8 : 0, alignment: .top)
-                                                .id(message.id)
+                                            messageRow(message, geo: geo, lastMessageID: lastMessageID, lastUserMessageID: lastUserMessageID, isGenerating: isGenerating, tailHeight: tailHeight)
+                                            .id(message.id)
+                                            // Fires on layout changes only: the frame is in content
+                                            // coordinates, which don't move when scrolling.
+                                            .onGeometryChange(for: CGFloat.self) { proxy in
+                                                proxy.frame(in: .named(Self.contentSpace)).minY
+                                            } action: { minY in
+                                                scrollTracker.rowMinY[message.id] = minY
                                             }
-                                            else if (message.role == .user || message.role == .system){
-                                                MessageUser(message: message, availableWidth: geo.size.width, onEdit: {
-                                                    editingMessage = message
-                                                }, isLastMessage: message.id == sortedMessages.last(where: { $0.role == .user })?.id ?? nil, isChatGenerating: ChatCache.shared.loadedChats[conversationID]?.isGenerating ?? false, primaryAccentColor: primaryAccentColor, secondaryAccentColor: secondaryAccentColor)
-                                                .frame(minHeight: message.id == sortedMessages.last!.id ? geo.size.height : 0)
-                                                .id(message.id)
+                                            .onDisappear {
+                                                scrollTracker.rowMinY[message.id] = nil
                                             }
                                         }
                                     }
                                 }
                             }
                             //.padding(.top, 8)
-                            .scrollTargetLayout()
                             .environment(\.font, .system(size: chatFontSize))
                             // to center-align
                             .frame(maxWidth: .infinity)
-                            .frame(maxWidth: 740 + max(0, (chatFontSize - 13) / (24 - 13)) * (geo.size.width - 740))
+                            .frame(maxWidth: contentMaxWidth(for: geo.size.width))
                             .frame(maxWidth: .infinity)
+                            .coordinateSpace(.named(Self.contentSpace))
                         }
                         .compatSoftScrollEdgeEffect(for: .all)
-                        .scrollPosition(id: $topMessageID, anchor: .top)
+                        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                            geometry.contentOffset.y + geometry.contentInsets.top
+                        } action: { _, visibleTop in
+                            // Persist scroll position so it survives ChatWindow rebuilds
+                            // (e.g., when UnifiedSplitView swaps view trees on iPad rotation).
+                            // lastTopMessageID is @ObservationIgnored, so this never re-renders.
+                            if let top = scrollTracker.topMessageID(atOffset: visibleTop),
+                               chatCache.lastTopMessageID[conversationID] != top {
+                                chatCache.lastTopMessageID[conversationID] = top
+                            }
+                        }
                         .scrollDismissesKeyboard(.interactively)
                         .contentShape(Rectangle())
                         .simultaneousGesture(TapGesture().onEnded {
@@ -118,19 +133,12 @@ struct ChatWindow: View {
                                 proxy.scrollTo(newLastMessageID, anchor: .top)
                             }
                         }
-                        .onChange(of: topMessageID) { _, new in
-                            // Persist scroll position so it survives ChatWindow rebuilds
-                            // (e.g., when UnifiedSplitView swaps view trees on iPad rotation).
-                            if let new {
-                                chatCache.lastTopMessageID[conversationID] = new
-                            }
-                        }
                         .onAppear {
                             // Restore scroll position if we have one saved for this conversation.
-                            // Setting topMessageID drives scrollPosition's binding, which scrolls
-                            // the view to the saved message.
+                            // One-shot scroll, not a live scrollPosition binding: the binding kept
+                            // re-snapping to its message whenever the keyboard resized the view.
                             if let saved = chatCache.lastTopMessageID[conversationID] {
-                                topMessageID = saved
+                                proxy.scrollTo(saved, anchor: .top)
                             }
                         }
                     }
@@ -140,6 +148,14 @@ struct ChatWindow: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
+        }
+        .background {
+            // Measures the container height including the area under the keyboard
+            Color.clear
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                    keyboardIndependentHeight = height
+                }
+                .ignoresSafeArea(.keyboard)
         }
         .background{
             ChatBackground(selectedAgent: $selectedAgent, selectedChat: $conversationID, primaryAccentColor: $primaryAccentColor, secondaryAccentColor: $secondaryAccentColor)
@@ -180,3 +196,18 @@ struct ChatWindow: View {
 #Preview {
     //ChatWindow(conversation: Conversation(from: <#any Decoder#>))
 }
+
+/// Where each message row sits in the scroll content, so the topmost visible message can be
+/// found from the scroll offset. Plain class, deliberately not observed.
+final class ChatScrollTracker {
+    var rowMinY: [UUID: CGFloat] = [:]
+
+    func topMessageID(atOffset offset: CGFloat) -> UUID? {
+        var best: (id: UUID, minY: CGFloat)?
+        for (id, minY) in rowMinY where minY <= offset + 1 {
+            if best == nil || minY > best!.minY { best = (id, minY) }
+        }
+        return best?.id ?? rowMinY.min(by: { $0.value < $1.value })?.key
+    }
+}
+
