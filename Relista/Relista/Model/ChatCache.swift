@@ -610,9 +610,9 @@ class ChatCache {
         cancellationFlags[conversationID] = false
         var progressMade = 0.0
         let maxStreamingProgress = 90.0
-        let tokenValue = 1.0/100.0
+        let tokenValue = 1.0/200.0
         let toolValue = 1.0/10.0
-        let reasoningValue = 1.0/200.0
+        let reasoningValue = 1.0/2000.0
         let agentName = agent == nil ? "Bisquid" : AgentManager.getUIAgentName(fromUUID: agent!)
 
         Task {
