@@ -7,6 +7,7 @@
 
 import Foundation
 import Combine
+import CryptoKit
 
 @MainActor
 final class SyncedSettings: ObservableObject {
@@ -162,22 +163,45 @@ final class SyncedSettings: ObservableObject {
         }
     }
 
+    /// The memory list a context sees: the global list for the default assistant, only the
+    /// Squidlet's own list otherwise. The memory tool edits exactly this list, so injection
+    /// and tool can never disagree about which list an ID refers to.
+    static func memories(for agentID: UUID?) -> [String] {
+        guard let agentID else { return shared.memories }
+        return AgentManager.getAgent(fromUUID: agentID)?.memories ?? []
+    }
+
+    /// Short ID for a memory, derived from its text. Content-addressed rather than
+    /// positional, so it survives reordering, deletions and edits to other memories, and an
+    /// ID the model read before the memory changed (in the UI, on another device, or by an
+    /// earlier tool call) simply stops matching instead of hitting a different memory.
+    /// SHA-256 rather than `hashValue`, which is seeded per launch.
+    nonisolated static func memoryID(for text: String) -> String {
+        SHA256.hash(data: Data(text.utf8))
+            .prefix(4)
+            .map { String(format: "%02x", $0) }
+            .joined()
+    }
+
+    /// One `- [id] text` line per memory, as injected and as returned by the memory tool's review.
+    nonisolated static func formattedMemoryList(_ memories: [String]) -> String {
+        memories.map { "- [\(memoryID(for: $0))] \($0)" }.joined(separator: "\n")
+    }
+
     /// Builds the memory suffix to append to a system message.
-    /// Combines global memories with the active agent's memories.
     static func memoryContext(for agentID: UUID?) -> String {
-        let global = shared.memories
-        let agentMemories = agentID.flatMap { AgentManager.getAgent(fromUUID: $0)?.memories } ?? []
-        let all = agentID == nil ? global : agentMemories
+        let all = memories(for: agentID)
         guard !all.isEmpty else { return "" }
-        let numbered = all.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
         return """
 
         ## Background context
         The following is background information about the user, derived from past conversations or user input. \
         Use it only when directly relevant to the current message - do not reference, repeat, or \
-        acknowledge it otherwise. Most messages will not require most or any of this context at all.
+        acknowledge it otherwise. Most messages will not require most or any of this context at all. \
+        The bracketed ID before each entry is only for the memory tool; never mention it. \
+        Keep in mind that memories added earlier in this current conversation, are also included here.
 
-        \(numbered)
+        \(formattedMemoryList(all))
         """
     }
 }
