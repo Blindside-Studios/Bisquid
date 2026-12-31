@@ -19,7 +19,7 @@ struct CommandBar: View {
 
     let sendMessage: () async -> Void
     let sendMessageAsSystem: () -> Void
-    let appendDummyMessages: () -> Void
+    let sendMessageAndDismissKeyboard: () -> Void
     var inputFieldNamespace: Namespace.ID
 
     var body: some View {
@@ -51,7 +51,7 @@ struct CommandBar: View {
                 }
                 .opacity(0.75)
                 
-                SendMessageButton(conversationID: $conversationID, sendMessage: sendMessage, sendMessageAsSystem: sendMessageAsSystem, accentColor: $secondaryAccentColor)
+                SendMessageButton(conversationID: $conversationID, sendMessage: sendMessageAndDismissKeyboard, sendMessageAsSystem: sendMessageAsSystem, accentColor: $secondaryAccentColor)
                     .matchedGeometryEffect(id: "sendButton", in: inputFieldNamespace)
             }
             .frame(maxHeight: 16)
@@ -69,7 +69,7 @@ struct CommandBar: View {
                 .opacity(0.75)
                 .offset(x: 16)
                 
-                SendMessageButton(conversationID: $conversationID, sendMessage: sendMessage, sendMessageAsSystem: sendMessageAsSystem, accentColor: $secondaryAccentColor)
+                SendMessageButton(conversationID: $conversationID, sendMessage: sendMessageAndDismissKeyboard, sendMessageAsSystem: sendMessageAsSystem, accentColor: $secondaryAccentColor)
                     .matchedGeometryEffect(id: "sendButton", in: inputFieldNamespace)
                     .offset(x: 8)
             }
