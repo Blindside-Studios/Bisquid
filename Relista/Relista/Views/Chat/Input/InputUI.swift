@@ -93,6 +93,9 @@ struct InputUI: View {
                             Spacer()
                             AgentManager.getAgentImage(fromUUID: selectedAgent)
                                 .frame(width: 32, height: 32)
+                                #if os(iOS)
+                                .offset(y: -5)
+                                #endif
                             Text(displayedGreeting)
                                 .opacity(0.85)
                                 .multilineTextAlignment(.center)
