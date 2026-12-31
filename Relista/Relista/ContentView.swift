@@ -112,6 +112,7 @@ struct ContentView: View {
                     .contentShape(Rectangle())
                     .toolbar(){
                         ToolbarItemGroup() {
+                            /*
                             #if os(iOS)
                             if UIDevice.current.userInterfaceIdiom == .pad{
                                 Button("Use Pencil Input", systemImage: showInkingInput ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle"){
@@ -119,6 +120,7 @@ struct ContentView: View {
                                 }
                             }
                             #endif
+                             */
                             Button("New Chat", systemImage: "square.and.pencil"){
                                 createNewChat()
                             }
