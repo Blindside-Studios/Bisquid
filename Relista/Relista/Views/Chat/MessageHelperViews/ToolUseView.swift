@@ -64,17 +64,17 @@ struct ToolUseView: View {
             #if os(iOS)
             .sheet(isPresented: $showSheet) {
                 ScrollView(.vertical){
-                    HStack{
-                        //it won't move, I don't know why
-                        Text(toolBlock.displayName)
-                            .font(.title)
-                            .offset(x: 4, y: 4)
-                        Spacer()
-                    }
-                    .padding(4)
                     ToolUseContent(toolBlock: toolBlock)
-                        .padding(4)
+                        .padding(.horizontal, 4)
+                        .padding(.bottom, 4)
                 }
+                .safeAreaBar(edge: .top, alignment: .leading){
+                    Text(toolBlock.displayName)
+                        .font(.title)
+                        .padding()
+                }
+                .compatSoftScrollEdgeEffect()
+                .navigationTitle(toolBlock.displayName)
                 .navigationTransition(.zoom(sourceID: toolBlock.id, in: ToolUseTransition))
                 .presentationDetents([.medium, .large])
             }
