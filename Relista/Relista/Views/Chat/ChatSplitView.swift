@@ -272,18 +272,20 @@ struct ChatSplitView<Sidebar: View, Content: View>: View {
 
             ZStack(alignment: .leading) {
                 // SIDEBAR
-                sidebar
-                    .frame(width: drawerWidth)
-                    .scrollDisabled(isGestureActive)
-                    .offset(x: currentOffset / 10 - drawerWidth / 10)
-                    //.scaleEffect(0.95 + ((currentOffset / drawerWidth) * 0.05)) // this causes the edge-to-edge scrolling to break
-                    .background{
-                        AppBackground(style: 1)
-                            .opacity(0.5)
-                            .ignoresSafeArea()
-                            .padding(.trailing, -56)
-                    }
-                    .opacity(0.5 + ((currentOffset / drawerWidth) * 0.5))
+                if isMaskActive {
+                    sidebar
+                        .frame(width: drawerWidth)
+                        .scrollDisabled(isGestureActive)
+                        .offset(x: currentOffset / 10 - drawerWidth / 10)
+                        //.scaleEffect(0.95 + ((currentOffset / drawerWidth) * 0.05)) // this causes the edge-to-edge scrolling to break
+                        .background{
+                            AppBackground(style: 1)
+                                .opacity(0.5)
+                                .ignoresSafeArea()
+                                .padding(.trailing, -56)
+                        }
+                        .opacity(0.5 + ((currentOffset / drawerWidth) * 0.5))
+                }
                 
                 // MAIN CONTENT
                 content
