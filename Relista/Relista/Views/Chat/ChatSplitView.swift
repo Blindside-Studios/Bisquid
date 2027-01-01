@@ -100,48 +100,70 @@ struct UnifiedSplitView<Sidebar: View, Content: View>: View {
         self.content = content()
     }
     
-    var body: some View {
-        NavigationStack{ // so the toolbar displays
-            #if os(iOS)
-            if hSizeClass == .compact {
-                ChatSplitView(isOpen: $isSidebarOpen) {
-                    sidebar
-                        .environment(\.onSidebarSelection, {
-                            withAnimation(.spring) {
-                                isSidebarOpen = false
-                            }
-                        })
-                } content: {
-                    content
-                        .toolbar {
-                            ToolbarItem(placement: .topBarLeading) {
-                                Button {
-                                    withAnimation(.spring) {
-                                        isSidebarOpen.toggle()
-                                    }
-                                } label: {
-                                    Image(systemName: "sidebar.left")
+    /// Before iOS 26, a NavigationSplitView inside a NavigationStack shows both navigation bars: the
+    /// title appears twice, once in large, and the sidebar is pushed down. It has its own bars anyway.
+    private var usesOuterStack: Bool {
+        #if os(iOS)
+        if #available(iOS 26.0, *) { return true }
+        return hSizeClass == .compact
+        #else
+        return true
+        #endif
+    }
+
+    @ViewBuilder
+    private var layout: some View {
+        #if os(iOS)
+        if hSizeClass == .compact {
+            ChatSplitView(isOpen: $isSidebarOpen) {
+                sidebar
+                    .environment(\.onSidebarSelection, {
+                        withAnimation(.spring) {
+                            isSidebarOpen = false
+                        }
+                    })
+            } content: {
+                content
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button {
+                                withAnimation(.spring) {
+                                    isSidebarOpen.toggle()
                                 }
+                            } label: {
+                                Image(systemName: "sidebar.left")
                             }
                         }
-                        .navigationTitle("")
-                }
-
-            } else {
-                
-                NavigationSplitView {
-                    sidebar
-                } detail: {
-                    content
-                }
+                    }
+                    .navigationTitle("")
             }
-            #else
+
+        } else {
+            
             NavigationSplitView {
                 sidebar
+                    // The sidebar has no title, but would still reserve space for a large one
+                    .navigationBarTitleDisplayMode(usesOuterStack ? .automatic : .inline)
             } detail: {
                 content
             }
-            #endif
+        }
+        #else
+        NavigationSplitView {
+            sidebar
+        } detail: {
+            content
+        }
+        #endif
+    }
+
+    var body: some View {
+        Group {
+            if usesOuterStack {
+                NavigationStack { layout } // so the toolbar displays
+            } else {
+                layout
+            }
         }
         .onAppear(){
             if hSizeClass == .compact {
