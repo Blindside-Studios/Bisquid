@@ -10,6 +10,7 @@ import SwiftUI
 struct CommandBar: View {
     let isVertical: Bool
     @Binding var selectedModel: String
+    let selectedAgent: UUID?
     @State var chatCache = ChatCache.shared
     @Binding var conversationID: UUID
     @Binding var secondaryAccentColor: Color
@@ -37,7 +38,10 @@ struct CommandBar: View {
                     
                     ToolsButton()
                         .matchedGeometryEffect(id: "toolsButton", in: inputFieldNamespace)
-                    
+
+                    QuickSettingsButton(agentID: selectedAgent)
+                        .matchedGeometryEffect(id: "quickSettingsButton", in: inputFieldNamespace)
+
                     if horizontalSizeClass == .compact{
                         Spacer()
                     }
@@ -63,6 +67,8 @@ struct CommandBar: View {
                         .matchedGeometryEffect(id: "attachmentButton", in: inputFieldNamespace)
                     ToolsButton()
                         .matchedGeometryEffect(id: "toolsButton", in: inputFieldNamespace)
+                    QuickSettingsButton(agentID: selectedAgent)
+                        .matchedGeometryEffect(id: "quickSettingsButton", in: inputFieldNamespace)
                     ModelPicker(selectedModel: $selectedModel)
                         .matchedGeometryEffect(id: "modelPickerButton", in: inputFieldNamespace)
                 }

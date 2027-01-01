@@ -248,56 +248,48 @@ struct AgentEditorView: View {
     @Environment(\.horizontalSizeClass) var sizeClass
 
     let mode: Mode
-    @State private var agent: Agent
+    @State private var model: AgentEditorModel
     @SceneStorage private var draftJSON: String
+    @State private var hasRestoredDraft = false
+    @State private var isFinished = false
+    @State private var isPromptOverflowing = false
+    @Environment(\.scenePhase) private var scenePhase
+
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    @State private var promptWindowID = UUID()
+    #else
+    @State private var showsLargePrompt = false
+    #endif
 
     init(agent: Agent) {
         self.mode = .edit(agent.id)
-        // `agent` here is the live, context-tracked instance from AgentManager.customAgents.
-        // Copy its fields into a fresh, unmanaged Agent rather than storing that reference
-        // directly — an unmanaged (never context.insert()-ed) Agent is inert, so editing it
-        // via the bindings below can't touch the real agent or CloudKit until save() commits
-        // it explicitly. Storing the live reference here would make every keystroke mutate
-        // the real agent immediately, and Cancel wouldn't be able to undo anything.
-        let draft = Agent(
-            id: agent.id,
-            name: agent.name,
-            description: agent.agentDescription,
-            icon: agent.icon,
-            model: agent.model,
-            systemPrompt: agent.systemPrompt,
-            temperature: agent.temperature,
-            shownInSidebar: agent.shownInSidebar,
-            lastModified: agent.lastModified,
-            primaryAccentColor: agent.primaryAccentColor,
-            secondaryAccentColor: agent.secondaryAccentColor,
-            memories: agent.memories,
-            sortOrder: agent.sortOrder
-        )
-        _agent = State(initialValue: draft)
+        _model = State(initialValue: AgentEditorModel(draft: AgentDraft(agent: agent)))
         _draftJSON = SceneStorage(wrappedValue: "", "agentEditor.edit.\(agent.id.uuidString)")
     }
 
     init() {
         self.mode = .create
-        _agent = State(initialValue: Agent(
+        _model = State(initialValue: AgentEditorModel(draft: AgentDraft(fields: .init(
             name: "",
-            description: "",
+            agentDescription: "",
             icon: AgentManager.availableImages.randomElement()!,
             model: SyncedSettings.shared.defaultModel,
             systemPrompt: "",
             temperature: SyncedSettings.shared.temperature,
             shownInSidebar: true,
             primaryAccentColor: nil,
-            secondaryAccentColor: nil,
-            memories: []
-        ))
+            secondaryAccentColor: nil
+        ))))
         _draftJSON = SceneStorage(wrappedValue: "", "agentEditor.create")
     }
 
-    private var isEditing: Bool {
-        if case .edit = mode { return true }
-        return false
+    /// The Squidlet's current memories with the unsaved edits on top, so ones it saves while
+    /// the editor is open show up here too.
+    private var memories: [String] {
+        var saved: [String] = []
+        if case .edit(let id) = mode { saved = SyncedSettings.memories(for: id) }
+        return saved.applying(model.draft.memoryChanges)
     }
 
     var body: some View {
@@ -306,52 +298,64 @@ struct AgentEditorView: View {
                 Section{
                     if sizeClass == .regular {
                         HStack(spacing: 16) {
-                            AgentHeader(name: $agent.name, description: $agent.agentDescription, icon: $agent.icon, isPinned: $agent.shownInSidebar)
-                            AgentColorPicker(primaryHex: $agent.primaryAccentColor, secondaryHex: $agent.secondaryAccentColor)
+                            header
                         }
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
                     } else {
                         VStack(spacing: 16) {
-                            AgentHeader(name: $agent.name, description: $agent.agentDescription, icon: $agent.icon, isPinned: $agent.shownInSidebar)
-                            AgentColorPicker(primaryHex: $agent.primaryAccentColor, secondaryHex: $agent.secondaryAccentColor)
+                            header
                         }
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
                     }
                 }
-                
-                /*Section("Colors") {
-                    ColorPicker("Primary Accent Color", selection: primaryColorBinding)
-                    ColorPicker("Secondary Accent Color", selection: secondaryColorBinding)
-                }*/
-                
-                Section("System Prompt") {
-                    TextField("System Prompt", text: $agent.systemPrompt, prompt: Text("Tell your Squidlet how to respond"), axis: .vertical)
-                        .lineLimit(5...)
-                        .labelsHidden()
-                }
-                
+
                 Section("Model") {
                     HStack {
-                        ModelPicker(selectedModel: $agent.model)
+                        ModelPicker(selectedModel: $model.draft.fields.model)
                         VStack(alignment: .leading) {
-                            Text("Temperature: " +  String(format: "%.2f", agent.temperature))
+                            Text("Temperature: " +  String(format: "%.2f", model.draft.fields.temperature))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .contentTransition(.numericText())
-                            Slider(value: $agent.temperature, in: 0...1, step: 0.05)
+                            Slider(value: $model.draft.fields.temperature, in: 0...1, step: 0.05)
                         }
                     }
                 }
-                
-                Section("Memories") {
-                    MemoryListEditor(memories: $agent.memories, storageID: "agent")
+
+                Section {
+                    CappedPromptField(
+                        text: $model.draft.fields.systemPrompt,
+                        placeholder: "Tell your Squidlet how to respond",
+                        isOverflowing: $isPromptOverflowing
+                    )
+                } header: {
+                    HStack {
+                        Text("System Prompt")
+                        Spacer()
+                        if isPromptOverflowing {
+                            Button("Enlarge", systemImage: "arrow.up.left.and.arrow.down.right", action: enlargePrompt)
+                                .labelStyle(.iconOnly)
+                                .buttonStyle(.borderless)
+                                .help("Edit in a larger view")
+                        }
+                    }
+                }
+
+                Section {
+                    NavigationLink(value: MemoriesRoute()) {
+                        LabeledContent("Memories", value: memories.count, format: .number)
+                    }
                 }
             }
             .compatSoftScrollEdgeEffect(for: .all)
             .formStyle(.grouped)
-            .navigationTitle(agent.name.isEmpty ? "New Squidlet" : agent.name)
+            .navigationTitle(model.draft.fields.name.isEmpty ? "New Squidlet" : model.draft.fields.name)
+            .navigationDestination(for: MemoriesRoute.self) { _ in
+                // Held in the draft until the Squidlet itself is saved
+                MemoriesPage(memories: { memories }) { model.draft.memoryChanges.append($0) }
+            }
             #if os(iOS)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -360,52 +364,113 @@ struct AgentEditorView: View {
 
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm) { save() }
-                        .disabled(agent.name.isEmpty)
+                        .disabled(model.draft.fields.name.isEmpty)
                 }
             }
+            .sheet(isPresented: $showsLargePrompt) { largePrompt }
             #else
             .compatSafeAreaBar(edge: .bottom) {
                 HStack {
                     compatCancelButton { cancel() }
                     Spacer()
+                    // Command-Return, because Return adds a line to the system prompt
                     compatConfirmButton { save() }
-                        .disabled(agent.name.isEmpty)
-                        .keyboardShortcut(.defaultAction)
+                        .disabled(model.draft.fields.name.isEmpty)
+                        .buttonStyle(.borderedProminent)
+                        .keyboardShortcut(.return, modifiers: .command)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 12)
             }
             #endif
         }
-        .task {
-            if !draftJSON.isEmpty,
-               let data = draftJSON.data(using: .utf8),
-               let restored = try? JSONDecoder().decode(Agent.self, from: data) {
-                agent = restored
+        .task(id: model.draft) {
+            if !hasRestoredDraft {
+                hasRestoredDraft = true
+                if let data = draftJSON.data(using: .utf8),
+                   let restored = try? JSONDecoder().decode(AgentDraft.self, from: data) {
+                    model.draft = restored
+                }
+                return
             }
+            // Wait for a pause in typing instead of encoding everything on each keystroke
+            try? await Task.sleep(for: .milliseconds(400))
+            if !Task.isCancelled { persistDraft() }
         }
-        .onChange(of: agent) { _, newValue in
-            if let data = try? JSONEncoder().encode(newValue),
-               let json = String(data: data, encoding: .utf8) {
-                draftJSON = json
-            }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active && hasRestoredDraft { persistDraft() }
         }
+        #if os(macOS)
+        .onDisappear { TextWindowSessions.shared.end(promptWindowID) }
+        #endif
+    }
+
+    @ViewBuilder
+    private var header: some View {
+        AgentHeader(name: $model.draft.fields.name, description: $model.draft.fields.agentDescription, icon: $model.draft.fields.icon, isPinned: $model.draft.fields.shownInSidebar)
+        AgentColorPicker(primaryHex: $model.draft.fields.primaryAccentColor, secondaryHex: $model.draft.fields.secondaryAccentColor)
+    }
+
+    private func enlargePrompt() {
+        #if os(macOS)
+        // Edits the draft directly, so there is only ever one version of the text
+        let model = model
+        let name = model.draft.fields.name
+        TextWindowSessions.shared.begin(TextWindowSession(
+            id: promptWindowID,
+            title: name.isEmpty ? "System Prompt" : "System Prompt – \(name)",
+            editing: Binding(
+                get: { model.draft.fields.systemPrompt },
+                set: { model.draft.fields.systemPrompt = $0 }
+            )
+        ))
+        openWindow(id: TextWindowSessions.windowID, value: promptWindowID)
+        #else
+        showsLargePrompt = true
+        #endif
+    }
+
+    #if os(iOS)
+    private var largePrompt: some View {
+        NavigationStack {
+            TextEditor(text: $model.draft.fields.systemPrompt)
+                .scrollContentBackground(.hidden)
+                .padding(.horizontal, 12)
+                .navigationTitle("System Prompt")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(role: .confirm) { showsLargePrompt = false }
+                    }
+                }
+        }
+        .presentationSizing(.page)
+    }
+    #endif
+
+    private func persistDraft() {
+        guard !isFinished,
+              let data = try? JSONEncoder().encode(model.draft),
+              let json = String(data: data, encoding: .utf8) else { return }
+        draftJSON = json
     }
 
     private func save() {
         switch mode {
         case .create:
-            try? AgentManager.shared.createAgent(agent)
+            try? AgentManager.shared.createAgent(model.draft.makeAgent())
         case .edit(let id):
-            try? AgentManager.shared.updateAgent(id) { existing in
-                existing.apply(from: agent)
-            }
+            try? AgentManager.shared.updateAgent(id) { model.draft.apply(to: $0) }
         }
-        draftJSON = ""
-        dismiss()
+        finish()
     }
 
     private func cancel() {
+        finish()
+    }
+
+    private func finish() {
+        isFinished = true
         draftJSON = ""
         dismiss()
     }

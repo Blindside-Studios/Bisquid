@@ -114,7 +114,7 @@ struct PencilKitInputUI: View {
                 .labelStyle(.iconOnly)
                 .buttonBorderShape(.circle)
                 Spacer()
-                CommandBar(isVertical: true, selectedModel: $selectedModel, conversationID: $conversationID, secondaryAccentColor: $secondaryAccentColor, pendingAttachments: $pendingAttachments, sendMessage: sendMessage, sendMessageAsSystem: sendMessageAsSystem, sendMessageAndDismissKeyboard: {}, inputFieldNamespace: inputFieldNamespace)
+                CommandBar(isVertical: true, selectedModel: $selectedModel, selectedAgent: selectedAgent, conversationID: $conversationID, secondaryAccentColor: $secondaryAccentColor, pendingAttachments: $pendingAttachments, sendMessage: sendMessage, sendMessageAsSystem: sendMessageAsSystem, sendMessageAndDismissKeyboard: {}, inputFieldNamespace: inputFieldNamespace)
             }
             //.frame(width: 70)
         }

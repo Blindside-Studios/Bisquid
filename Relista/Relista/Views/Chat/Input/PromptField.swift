@@ -130,7 +130,7 @@ struct PromptField: View {
             }
             #endif
             //.padding(spacing)
-            CommandBar(isVertical: false, selectedModel: $selectedModel, conversationID: $conversationID, secondaryAccentColor: $secondaryAccentColor, pendingAttachments: $pendingAttachments, sendMessage: sendMessage, sendMessageAsSystem: sendMessageAsSystem, sendMessageAndDismissKeyboard: sendMessageAndDismissKeyboard, inputFieldNamespace: inputFieldNamespace)
+            CommandBar(isVertical: false, selectedModel: $selectedModel, selectedAgent: selectedAgent, conversationID: $conversationID, secondaryAccentColor: $secondaryAccentColor, pendingAttachments: $pendingAttachments, sendMessage: sendMessage, sendMessageAsSystem: sendMessageAsSystem, sendMessageAndDismissKeyboard: sendMessageAndDismissKeyboard, inputFieldNamespace: inputFieldNamespace)
                 .padding(.top, 4)
         }
         .animation(.bouncy(duration: 0.3), value: pendingAttachments.isEmpty)

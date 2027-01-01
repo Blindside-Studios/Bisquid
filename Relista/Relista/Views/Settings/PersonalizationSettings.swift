@@ -9,6 +9,9 @@ import SwiftUI
 
 struct PersonalizationSettings: View {
     @ObservedObject private var settings = SyncedSettings.shared
+    #if os(macOS)
+    @State private var showsMemories = false
+    #endif
 
     var body: some View {
         Form {
@@ -36,8 +39,17 @@ struct PersonalizationSettings: View {
                 }
             }
             
-            Section("Memories") {
-                MemoryListEditor(memories: $settings.memories, storageID: "personalization")
+            Section {
+                #if os(macOS)
+                LabeledContent("Memories") {
+                    Text(settings.memories.count, format: .number)
+                    Button("Edit…") { showsMemories = true }
+                }
+                #else
+                NavigationLink(value: MemoriesRoute()) {
+                    LabeledContent("Memories", value: settings.memories.count, format: .number)
+                }
+                #endif
             }
             
             Section("Modifications"){
@@ -46,6 +58,29 @@ struct PersonalizationSettings: View {
         }
         .compatSoftScrollEdgeEffect(for: .all)
         .formStyle(.grouped)
+        #if os(macOS)
+        // A sheet rather than a pushed page: the Settings window puts a back button among
+        // its tabs and loses track of the selected one.
+        .sheet(isPresented: $showsMemories) {
+            NavigationStack {
+                memoriesPage
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showsMemories = false }
+                        }
+                    }
+            }
+            .frame(width: 520, height: 560)
+        }
+        #else
+        .navigationDestination(for: MemoriesRoute.self) { _ in memoriesPage }
+        #endif
+    }
+
+    private var memoriesPage: some View {
+        MemoriesPage(memories: { SyncedSettings.memories(for: nil) }) {
+            SyncedSettings.changeMemories(for: nil, $0)
+        }
     }
 }
 

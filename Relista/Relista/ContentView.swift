@@ -20,7 +20,8 @@ struct ContentView: View {
     @SceneStorage("content.selectedModel") private var selectedModel: String = ModelList.placeHolderModel
     @SceneStorage("content.shownContentType") private var shownContentTypeRaw: String = ContentType.chat.rawValue
 
-    // Sheet-presentation state, shared by key with SidebarToolSelector/AgentSettings
+    // Sheet-presentation state, shared by key with SidebarToolSelector/AgentSettings/
+    // QuickSettingsButton
     // (which merely toggle these). The sheets themselves are presented here, on
     // UnifiedSplitView's stable parent, rather than from inside the sidebar/content
     // subtree — that subtree switches between ChatSplitView and NavigationSplitView
@@ -28,6 +29,7 @@ struct ContentView: View {
     // forcibly dismissing any sheet presented from within it. A sheet presented from
     // this stable ancestor survives that rebuild untouched.
     @SceneStorage("sidebar.showingSettings") private var showingSettings: Bool = false
+    @SceneStorage("chat.showingQuickSettings") private var showingQuickSettings: Bool = false
     @SceneStorage("agents.showCreateSheet") private var showCreateAgentSheet: Bool = false
     @SceneStorage("agents.editingAgentID") private var editingAgentIDString: String = ""
     @ObservedObject private var agentManager = AgentManager.shared
@@ -161,6 +163,10 @@ struct ContentView: View {
         .sheet(isPresented: $showingSettings) {
             SettingsView(storedSelection: hSizeClass == .compact ? "" : "General", onClose: { showingSettings = false })
                 .presentationSizing(.page)
+        }
+        .sheet(isPresented: $showingQuickSettings) {
+            QuickSettingsPanel(agentID: selectedAgent.wrappedValue)
+                .presentationDetents([.medium, .large])
         }
         .sheet(item: editingAgentBinding) { agent in
             AgentEditorView(agent: agent)

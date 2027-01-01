@@ -170,6 +170,17 @@ struct RelistaApp: App {
         }
         .windowResizability(.contentSize)
         .windowLevel(.floating)
+
+        // Long texts from the Squidlet editor or the quick panel. Floating as well, or it
+        // would open behind the editor.
+        WindowGroup("Text Editor", id: TextWindowSessions.windowID, for: UUID.self) { $sessionID in
+            TextWindowContent(sessionID: sessionID)
+                .frame(minWidth: 360, minHeight: 280)
+        }
+        .defaultSize(width: 640, height: 680)
+        .windowResizability(.contentMinSize)
+        .windowLevel(.floating)
+        .restorationBehavior(.disabled)
         #endif
     }
     

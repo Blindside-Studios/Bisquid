@@ -171,6 +171,29 @@ final class SyncedSettings: ObservableObject {
         return AgentManager.getAgent(fromUUID: agentID)?.memories ?? []
     }
 
+    /// Applies one memory edit to the list `memories(for:)` reads, effective immediately.
+    static func changeMemories(for agentID: UUID?, _ change: MemoryChange) {
+        if let agentID {
+            try? AgentManager.shared.updateAgent(agentID) { change.apply(to: &$0.memories) }
+        } else {
+            change.apply(to: &shared.memories)
+        }
+    }
+
+    /// The instructions a context uses: the default ones without a Squidlet, its own otherwise.
+    static func systemPrompt(for agentID: UUID?) -> String {
+        guard let agentID else { return shared.defaultInstructions }
+        return AgentManager.getAgent(fromUUID: agentID)?.systemPrompt ?? ""
+    }
+
+    static func setSystemPrompt(_ prompt: String, for agentID: UUID?) {
+        if let agentID {
+            try? AgentManager.shared.updateAgent(agentID) { $0.systemPrompt = prompt }
+        } else {
+            shared.defaultInstructions = prompt
+        }
+    }
+
     /// Short ID for a memory, derived from its text. Content-addressed rather than
     /// positional, so it survives reordering, deletions and edits to other memories, and an
     /// ID the model read before the memory changed (in the UI, on another device, or by an

@@ -12,6 +12,8 @@ struct SettingsView: View {
     let totalAvailableItems: [SettingsItem] = [.general, .personalization, /*.agents, .wikis,*/ .apiProvider]
     @State var storedSelection: String
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    /// Pages pushed within the selected setting, such as Memories.
+    @State private var detailPath = NavigationPath()
 
     var onClose: (() -> Void)? = nil
 
@@ -50,25 +52,28 @@ struct SettingsView: View {
                 }
             }
         } detail: {
-            Group {
-                if let selection = selectionBinding.wrappedValue {
-                    settingsDetail(for: selection)
-                } else {
-                    Text("Select a setting")
+            NavigationStack(path: $detailPath) {
+                Group {
+                    if let selection = selectionBinding.wrappedValue {
+                        settingsDetail(for: selection)
+                    } else {
+                        Text("Select a setting")
+                    }
                 }
-            }
-            .toolbar {
-                // When the sidebar is collapsed in regular width, or we're
-                // in compact width without a sidebar visible, expose the
-                // close button on the detail's nav bar so the sheet can
-                // still be dismissed.
-                if let onClose, shouldShowDetailClose {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(role: .close, action: onClose)
+                .toolbar {
+                    // When the sidebar is collapsed in regular width, or we're
+                    // in compact width without a sidebar visible, expose the
+                    // close button on the detail's nav bar so the sheet can
+                    // still be dismissed.
+                    if let onClose, shouldShowDetailClose {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(role: .close, action: onClose)
+                        }
                     }
                 }
             }
         }
+        .onChange(of: storedSelection) { detailPath = NavigationPath() }
         .task(id: "initial-selection") {
             if selectionBinding.wrappedValue == nil && sizeClass != .compact {
                 selectionBinding.wrappedValue = .general

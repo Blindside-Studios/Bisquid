@@ -46,32 +46,11 @@ final class Agent: Identifiable {
         self.memories = memories
         self.sortOrder = sortOrder
     }
-
-    /// Copies every editable field from another Agent onto this one. Used to commit an
-    /// AgentEditorView draft (an unmanaged, uninserted Agent) onto the real, context-tracked
-    /// instance — see AgentEditorView.save().
-    func apply(from other: Agent) {
-        name = other.name
-        agentDescription = other.agentDescription
-        icon = other.icon
-        model = other.model
-        systemPrompt = other.systemPrompt
-        temperature = other.temperature
-        shownInSidebar = other.shownInSidebar
-        primaryAccentColor = other.primaryAccentColor
-        secondaryAccentColor = other.secondaryAccentColor
-        memories = other.memories
-    }
 }
 
 // MARK: - Codable
 //
-// This exists solely so AgentEditorView can round-trip an in-progress draft through
-// SceneStorage as JSON. That's load-bearing, not a nicety: the app's compact layout uses a
-// custom side-drawer instead of NavigationSplitView, so a horizontal/vertical size class
-// change tears down and rebuilds the view hierarchy the editor sheet lives in — mid-edit,
-// during completely normal use, not just on force-quit. Without this, an in-progress
-// Squidlet edit gets silently destroyed whenever that happens.
+// Used by BackupManager to export and restore Squidlets.
 extension Agent: Codable {
     enum CodingKeys: String, CodingKey {
         case id, name, icon, model, systemPrompt, temperature, shownInSidebar, lastModified, primaryAccentColor, secondaryAccentColor, memories, sortOrder
@@ -117,9 +96,9 @@ extension Agent: Codable {
 
 // MARK: - Equatable
 //
-// SwiftUI's onChange(of:) requires it. Content-based rather than reference identity —
-// AgentEditorView mutates the same draft instance in place while editing, so reference
-// equality would never report a change after the first one.
+// Content-based rather than reference identity. Note that `onChange(of:)` still can't detect
+// in-place edits to a single Agent: old and new value are the same object by then.
+// Editors use the AgentDraft value type instead.
 extension Agent: Equatable {
     static func == (lhs: Agent, rhs: Agent) -> Bool {
         lhs.id == rhs.id &&

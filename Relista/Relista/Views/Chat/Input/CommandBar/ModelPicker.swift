@@ -42,8 +42,14 @@ struct ModelPicker: View {
     
     var body: some View {
         Button{
+            #if os(macOS)
+            // Always the popover: the sheet below doesn't exist on macOS, but the Squidlet
+            // editor window sets a compact size class.
+            showModelPickerPopOver.toggle()
+            #else
             if horizontalSizeClass == .compact { showModelPickerSheet = true }
             else { showModelPickerPopOver.toggle() }
+            #endif
         } label: {
             VStack(alignment: .center, spacing: -2) {
                 if display.count > 1 {
