@@ -6,7 +6,7 @@
 //
 
 import SwiftUI
-import Textual
+import MarkdownUI
 
 struct ToolUseView: View {
     let toolBlock: ToolUseBlock
@@ -21,7 +21,7 @@ struct ToolUseView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                Image(systemName: toolBlock.icon)
+                Image(systemName: toolBlock.icon.compatSymbol)
                     .imageScale(.small)
                 Text(toolBlock.displayName)
                     .fontWeight(.medium)
@@ -42,7 +42,7 @@ struct ToolUseView: View {
             .animation(.default, value: toolBlock.isLoading)
             .animation(.default, value: showPopover)
             .animation(.default, value: showSheet)
-            .matchedTransitionSource(id: toolBlock.id, in: ToolUseTransition)
+            .compatZoomSource(id: toolBlock.id, in: ToolUseTransition)
             
             .padding(8)
             .contentShape(Rectangle())
@@ -68,14 +68,14 @@ struct ToolUseView: View {
                         .padding(.horizontal, 4)
                         .padding(.bottom, 4)
                 }
-                .safeAreaBar(edge: .top, alignment: .leading){
+                .toolHeaderBar {
                     Text(toolBlock.displayName)
                         .font(.title)
                         .padding()
                 }
                 .compatSoftScrollEdgeEffect()
                 .navigationTitle(toolBlock.displayName)
-                .navigationTransition(.zoom(sourceID: toolBlock.id, in: ToolUseTransition))
+                .compatZoomTransition(sourceID: toolBlock.id, in: ToolUseTransition)
                 .presentationDetents([.medium, .large])
             }
             #endif
@@ -84,12 +84,30 @@ struct ToolUseView: View {
     }
 }
 
+#if os(iOS)
+private extension View {
+    /// Uses the real `safeAreaBar` on iOS 26+, unlike `compatSafeAreaBar`, to keep the blur behind the title.
+    @ViewBuilder
+    func toolHeaderBar(@ViewBuilder content: () -> some View) -> some View {
+        if #available(iOS 26.0, *) {
+            self.safeAreaBar(edge: .top, alignment: .leading, content: content)
+        } else {
+            self.safeAreaInset(edge: .top, alignment: .leading) {
+                content()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.bar)
+            }
+        }
+    }
+}
+#endif
+
 private struct ToolUseContent: View {
     let toolBlock: ToolUseBlock
 
     var body: some View {
         ScrollView {
-            StructuredText(markdown: toolBlock.result ?? "Waiting for results…")
+            Markdown(toolBlock.result ?? "Waiting for results…")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)

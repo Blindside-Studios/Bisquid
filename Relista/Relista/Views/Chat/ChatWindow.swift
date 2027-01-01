@@ -32,6 +32,16 @@ struct ChatWindow: View {
 
     private static let contentSpace = "chatContent"
 
+    /// Persists the scroll position so it survives ChatWindow rebuilds
+    /// (e.g., when UnifiedSplitView swaps view trees on iPad rotation).
+    /// lastTopMessageID is @ObservationIgnored, so this never re-renders.
+    private func saveTopMessage(atOffset visibleTop: CGFloat) {
+        if let top = scrollTracker.topMessageID(atOffset: visibleTop),
+           chatCache.lastTopMessageID[conversationID] != top {
+            chatCache.lastTopMessageID[conversationID] = top
+        }
+    }
+
     private func contentMaxWidth(for width: CGFloat) -> CGFloat {
         740 + max(0, (chatFontSize - 13) / (24 - 13)) * (width - 740)
     }
@@ -94,19 +104,10 @@ struct ChatWindow: View {
                             .frame(maxWidth: contentMaxWidth(for: geo.size.width))
                             .frame(maxWidth: .infinity)
                             .coordinateSpace(.named(Self.contentSpace))
+                            .legacyScrollOffsetReader(action: saveTopMessage)
                         }
                         .compatSoftScrollEdgeEffect(for: .all)
-                        .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                            geometry.contentOffset.y + geometry.contentInsets.top
-                        } action: { _, visibleTop in
-                            // Persist scroll position so it survives ChatWindow rebuilds
-                            // (e.g., when UnifiedSplitView swaps view trees on iPad rotation).
-                            // lastTopMessageID is @ObservationIgnored, so this never re-renders.
-                            if let top = scrollTracker.topMessageID(atOffset: visibleTop),
-                               chatCache.lastTopMessageID[conversationID] != top {
-                                chatCache.lastTopMessageID[conversationID] = top
-                            }
-                        }
+                        .onScrollOffsetChange(action: saveTopMessage)
                         .scrollDismissesKeyboard(.interactively)
                         .contentShape(Rectangle())
                         .simultaneousGesture(TapGesture().onEnded {
@@ -195,6 +196,39 @@ struct ChatWindow: View {
 
 #Preview {
     //ChatWindow(conversation: Conversation(from: <#any Decoder#>))
+}
+
+nonisolated private let legacyScrollSpace = "chatScrollView"
+
+private extension View {
+    /// Reports how far the content is scrolled past the top safe area. Before iOS 18 the scroll view
+    /// can't report this itself, so `legacyScrollOffsetReader` on its content does it instead.
+    @ViewBuilder
+    func onScrollOffsetChange(action: @escaping (CGFloat) -> Void) -> some View {
+        if #available(iOS 18.0, macOS 15.0, *) {
+            self.onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top
+            } action: { _, offset in
+                action(offset)
+            }
+        } else {
+            self.coordinateSpace(.named(legacyScrollSpace))
+        }
+    }
+
+    /// Goes on the scroll content, paired with `onScrollOffsetChange`. No-op on iOS 18 and later.
+    @ViewBuilder
+    func legacyScrollOffsetReader(action: @escaping (CGFloat) -> Void) -> some View {
+        if #available(iOS 18.0, macOS 15.0, *) {
+            self
+        } else {
+            self.onGeometryChange(for: CGFloat.self) { proxy in
+                -proxy.frame(in: .named(legacyScrollSpace)).minY
+            } action: { offset in
+                action(offset)
+            }
+        }
+    }
 }
 
 /// Where each message row sits in the scroll content, so the topmost visible message can be

@@ -14,17 +14,23 @@ import UIKit
 #endif
 
 #if os(iOS)
-typealias StreamingTaskRequest = BGContinuedProcessingTaskRequest
-#else
-class StreamingTaskRequest {
-    init() {}
-    var identifier: String = ""
-    var title: String = ""
-    var subtitle: String = ""
-    var progress = Progress()
-    func updateTitle(_ title: String, subtitle: String) {}
-    func setTaskCompleted(success: Bool) {}
-    var expirationHandler: (() -> Void)? = nil
+/// Keeps the app running for a short while (about 30 seconds) after it's backgrounded. Used when
+/// a generation can't run as a continued processing task, which needs iOS 26.
+private final class BackgroundTimeAssertion {
+    private var taskID = UIBackgroundTaskIdentifier.invalid
+
+    init(onExpiration: @escaping () -> Void) {
+        taskID = UIApplication.shared.beginBackgroundTask { [weak self] in
+            onExpiration()
+            self?.end()
+        }
+    }
+
+    func end() {
+        guard taskID != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(taskID)
+        taskID = .invalid
+    }
 }
 #endif
 
@@ -459,8 +465,9 @@ class ChatCache {
     /// before the app finishes launching. Subsequent calls are no-ops.
     /// The identifier must match BGTaskSchedulerPermittedIdentifiers in Info.plist exactly —
     /// wildcards are not supported.
+    /// Before iOS 26 there is nothing to register, and generations run in-process.
     func registerBackgroundTasks() {
-        guard !hasRegisteredBackgroundTasks else { return }
+        guard #available(iOS 26.0, *), !hasRegisteredBackgroundTasks else { return }
         hasRegisteredBackgroundTasks = true
 
         let didRegister = BGTaskScheduler.shared.register(
@@ -479,6 +486,7 @@ class ChatCache {
         }
     }
 
+    @available(iOS 26.0, *)
     private func runNextPendingGeneration(for task: BGContinuedProcessingTask) {
         guard !pendingGenerationsQueue.isEmpty else {
             task.setTaskCompleted(success: false)
@@ -513,6 +521,31 @@ class ChatCache {
             }
         )
     }
+
+    /// Hands the generation to the system so it can finish in the background.
+    /// Returns false if the system refuses it.
+    @available(iOS 26.0, *)
+    private func submitBackgroundGeneration(_ pending: PendingGeneration) -> Bool {
+        pendingGenerationsQueue.append(pending)
+
+        let request = BGContinuedProcessingTaskRequest(
+            identifier: Self.backgroundTaskIdentifier,
+            title: "Receiving response",
+            subtitle: "\(pending.agent == nil ? "Bisquid" : AgentManager.getUIAgentName(fromUUID: pending.agent!)) is preparing"
+        )
+
+        do {
+            try BGTaskScheduler.shared.submit(request)
+            return true
+        } catch {
+            print("Failed to submit background task: \(error) — running in-process")
+            // Remove the work item we just enqueued (it's the last one).
+            if let idx = pendingGenerationsQueue.lastIndex(where: { $0.newMessageUUID == pending.newMessageUUID }) {
+                pendingGenerationsQueue.remove(at: idx)
+            }
+            return false
+        }
+    }
     #endif
 
     /// Core generation loop — shared by sendMessage and regenerateMessage.
@@ -541,39 +574,26 @@ class ChatCache {
             tools: tools,
             newMessageUUID: newMessageUUID
         )
-        pendingGenerationsQueue.append(pending)
+        if #available(iOS 26.0, *), submitBackgroundGeneration(pending) { return }
 
-        let request = BGContinuedProcessingTaskRequest(
-            identifier: Self.backgroundTaskIdentifier,
-            title: "Receiving response",
-            subtitle: "\(agent == nil ? "Bisquid" : AgentManager.getUIAgentName(fromUUID: agent!)) is preparing"
-        )
-
-        do {
-            try BGTaskScheduler.shared.submit(request)
-        } catch {
-            // Fallback: if the system refuses the BG request, run the generation in-process
-            // so the user still gets a response.
-            print("Failed to submit background task: \(error) — running in-process")
-            // Remove the work item we just enqueued (it's the last one).
-            if let idx = pendingGenerationsQueue.lastIndex(where: { $0.newMessageUUID == newMessageUUID }) {
-                pendingGenerationsQueue.remove(at: idx)
-            }
-            sendToProvider(
-                chat: chat,
-                conversationID: conversationID,
-                modelName: modelName,
-                agent: agent,
-                apiKey: apiKey,
-                withHapticFeedback: withHapticFeedback,
-                isChatNew: isChatNew,
-                onCompletion: onCompletion,
-                tools: tools,
-                newMessageUUID: newMessageUUID,
-                onProgressUpdate: { _, _ in },
-                onCompleteCallback: { _ in }
-            )
+        // Run in-process if the system can't take the generation, so the user still gets a response.
+        let backgroundTime = BackgroundTimeAssertion { [weak self] in
+            self?.cancellationFlags[conversationID] = true
         }
+        sendToProvider(
+            chat: chat,
+            conversationID: conversationID,
+            modelName: modelName,
+            agent: agent,
+            apiKey: apiKey,
+            withHapticFeedback: withHapticFeedback,
+            isChatNew: isChatNew,
+            onCompletion: onCompletion,
+            tools: tools,
+            newMessageUUID: newMessageUUID,
+            onProgressUpdate: { _, _ in },
+            onCompleteCallback: { _ in backgroundTime.end() }
+        )
         #else
         sendToProvider(
             chat: chat,

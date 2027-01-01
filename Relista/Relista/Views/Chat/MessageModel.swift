@@ -6,7 +6,7 @@
 //
 
 import SwiftUI
-import Textual
+import MarkdownUI
 
 struct MessageModel: View {
     let message: Message
@@ -154,7 +154,7 @@ struct MessageModel: View {
                             set: { renderModeOverride = $0 }
                         )) {
                             ForEach(MessageRenderMode.allCases) { mode in
-                                Label(mode.title, systemImage: mode.symbol).tag(mode)
+                                Label(mode.title, systemImage: mode.symbol.compatSymbol).tag(mode)
                             }
                         }
                         .pickerStyle(.inline)
@@ -165,7 +165,7 @@ struct MessageModel: View {
                         }
                         #endif
                     } label: {
-                        Label("Rendering", systemImage: renderMode.symbol)
+                        Label("Rendering", systemImage: renderMode.symbol.compatSymbol)
                             .frame(width: 28, height: 28)
                             .contentShape(Rectangle())
                             #if os(iOS)
@@ -355,8 +355,7 @@ struct MessageModel: View {
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         case .rich:
-            StructuredText(markdown: displayMarkdown(text), patternOptions: .init(mathExpressions: true))
-                .textual.textSelection(.enabled)
+            Markdown(settings.suppressEmDashes ? text.spacingEmDashes() : text)
         }
     }
 
@@ -611,8 +610,7 @@ private struct SmartGroundingDetail: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                StructuredText(markdown: text)
-                    .textual.textSelection(.enabled)
+                Markdown(text)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()

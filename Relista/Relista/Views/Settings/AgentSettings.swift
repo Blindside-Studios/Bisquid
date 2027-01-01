@@ -359,11 +359,11 @@ struct AgentEditorView: View {
             #if os(iOS)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .cancel) { cancel() }
+                    compatCancelButton { cancel() }
                 }
 
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm) { save() }
+                    compatConfirmButton { save() }
                         .disabled(model.draft.fields.name.isEmpty)
                 }
             }
@@ -440,11 +440,11 @@ struct AgentEditorView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(role: .confirm) { showsLargePrompt = false }
+                        compatConfirmButton("Done") { showsLargePrompt = false }
                     }
                 }
         }
-        .presentationSizing(.page)
+        .pageSizedSheet()
     }
     #endif
 

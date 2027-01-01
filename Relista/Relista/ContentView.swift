@@ -162,7 +162,7 @@ struct ContentView: View {
         #if os(iOS)
         .sheet(isPresented: $showingSettings) {
             SettingsView(storedSelection: hSizeClass == .compact ? "" : "General", onClose: { showingSettings = false })
-                .presentationSizing(.page)
+                .pageSizedSheet()
         }
         .sheet(isPresented: $showingQuickSettings) {
             QuickSettingsPanel(agentID: selectedAgent.wrappedValue)
@@ -170,12 +170,12 @@ struct ContentView: View {
         }
         .sheet(item: editingAgentBinding) { agent in
             AgentEditorView(agent: agent)
-                .presentationSizing(.page)
+                .pageSizedSheet()
                 .interactiveDismissDisabled()
         }
         .sheet(isPresented: $showCreateAgentSheet) {
             AgentEditorView()
-                .presentationSizing(.page)
+                .pageSizedSheet()
                 .interactiveDismissDisabled()
         }
         #endif
@@ -209,6 +209,17 @@ public enum ContentType: String, Codable {
     //case documentAI
     //case audioAI
     }
+
+extension View {
+    @ViewBuilder
+    func pageSizedSheet() -> some View {
+        if #available(iOS 18, macOS 15, *) {
+            presentationSizing(.page)
+        } else {
+            self
+        }
+    }
+}
 
 #Preview {
     //ContentView(selectedConversation: Conversation(from: <#any Decoder#>))

@@ -47,7 +47,7 @@ struct SettingsView: View {
             .toolbar {
                 if let onClose {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(role: .close, action: onClose)
+                        CloseButton(action: onClose)
                     }
                 }
             }
@@ -67,7 +67,7 @@ struct SettingsView: View {
                     // still be dismissed.
                     if let onClose, shouldShowDetailClose {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button(role: .close, action: onClose)
+                            CloseButton(action: onClose)
                         }
                     }
                 }
@@ -143,6 +143,18 @@ enum SettingsItem: String, CaseIterable, Identifiable {
         case .personalization: "paintpalette"
         //case .agents: "person.crop.square"
         //case .wikis: "books.vertical"
+        }
+    }
+}
+
+struct CloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        if #available(iOS 26, macOS 26, *) {
+            Button(role: .close, action: action)
+        } else {
+            Button("Close", action: action)
         }
     }
 }

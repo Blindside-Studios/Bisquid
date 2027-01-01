@@ -37,7 +37,7 @@ struct ThinkingView: View {
             }
             .opacity(0.7)
             .animation(.default, value: thinkingBlock.isLoading)
-            .matchedTransitionSource(id: "thinking", in: ThinkingTransition)
+            .compatZoomSource(id: "thinking", in: ThinkingTransition)
             
             .padding(8)
             .contentShape(Rectangle())

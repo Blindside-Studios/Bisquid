@@ -76,9 +76,7 @@ struct ModelPicker: View {
         }
         .buttonStyle(.plain)
         .labelStyle(.titleOnly)
-        .matchedTransitionSource(
-            id: "model", in: ModelPickerTransition
-        )
+        .compatZoomSource(id: "model", in: ModelPickerTransition)
         #if os(iOS)
         .hoverEffect(.highlight)
         #endif
@@ -100,9 +98,7 @@ struct ModelPicker: View {
                 isOpen: $showModelPickerSheet
             )
             .presentationDetents([.medium, .large])
-            .navigationTransition(
-                .zoom(sourceID: "model", in: ModelPickerTransition)
-            )
+            .compatZoomTransition(sourceID: "model", in: ModelPickerTransition)
         }
         #endif
     }

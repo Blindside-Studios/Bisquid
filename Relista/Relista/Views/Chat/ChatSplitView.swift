@@ -156,7 +156,7 @@ struct UnifiedSplitView<Sidebar: View, Content: View>: View {
 // MARK: Sidebar Pan Gesture
 
 #if os(iOS)
-private struct SidebarPanGesture: UIGestureRecognizerRepresentable {
+private struct SidebarPanHandler {
     @Binding var dragOffset: CGFloat
     @Binding var isGestureActive: Bool
     @Binding var isMaskActive: Bool
@@ -165,21 +165,7 @@ private struct SidebarPanGesture: UIGestureRecognizerRepresentable {
     let gestureCoordinator: SidebarGestureCoordinator
     let onEnded: (_ willOpen: Bool) -> Void
 
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
-        Coordinator(gestureCoordinator: gestureCoordinator)
-    }
-
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let recognizer = UIPanGestureRecognizer()
-        recognizer.delegate = context.coordinator
-        return recognizer
-    }
-
-    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
-        context.coordinator.gestureCoordinator = gestureCoordinator
-    }
-
-    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+    func handle(_ recognizer: UIPanGestureRecognizer) {
         switch recognizer.state {
         case .began:
             isGestureActive = true
@@ -196,7 +182,7 @@ private struct SidebarPanGesture: UIGestureRecognizerRepresentable {
         }
     }
 
-    class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    class Delegate: NSObject, UIGestureRecognizerDelegate {
         var gestureCoordinator: SidebarGestureCoordinator
 
         init(gestureCoordinator: SidebarGestureCoordinator) {
@@ -231,6 +217,92 @@ private struct SidebarPanGesture: UIGestureRecognizerRepresentable {
                 hitView = v.superview
             }
             return true
+        }
+    }
+}
+
+@available(iOS 18.0, *)
+private struct SidebarPanGesture: UIGestureRecognizerRepresentable {
+    let handler: SidebarPanHandler
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> SidebarPanHandler.Delegate {
+        SidebarPanHandler.Delegate(gestureCoordinator: handler.gestureCoordinator)
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let recognizer = UIPanGestureRecognizer()
+        recognizer.delegate = context.coordinator
+        return recognizer
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        context.coordinator.gestureCoordinator = handler.gestureCoordinator
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        handler.handle(recognizer)
+    }
+}
+
+/// iOS 17 can't put a UIKit recognizer on a SwiftUI view, so this invisible view adds the same
+/// pan recognizer to the view of the controller it ends up in.
+private struct LegacySidebarPanInstaller: UIViewRepresentable {
+    let handler: SidebarPanHandler
+
+    func makeUIView(context: Context) -> InstallerView {
+        InstallerView(handler: handler)
+    }
+
+    func updateUIView(_ view: InstallerView, context: Context) {
+        view.handler = handler
+        view.panDelegate.gestureCoordinator = handler.gestureCoordinator
+    }
+
+    static func dismantleUIView(_ view: InstallerView, coordinator: ()) {
+        view.uninstall()
+    }
+
+    final class InstallerView: UIView {
+        var handler: SidebarPanHandler
+        let panDelegate: SidebarPanHandler.Delegate
+        private let recognizer = UIPanGestureRecognizer()
+
+        init(handler: SidebarPanHandler) {
+            self.handler = handler
+            panDelegate = SidebarPanHandler.Delegate(gestureCoordinator: handler.gestureCoordinator)
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+            recognizer.delegate = panDelegate
+            recognizer.addTarget(self, action: #selector(handlePan))
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            uninstall()
+            guard window != nil else { return }
+            let host = sequence(first: self as UIView, next: \.superview).first { $0.next is UIViewController }
+            host?.addGestureRecognizer(recognizer)
+        }
+
+        func uninstall() {
+            recognizer.view?.removeGestureRecognizer(recognizer)
+        }
+
+        @objc private func handlePan() {
+            handler.handle(recognizer)
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func sidebarPan(_ handler: SidebarPanHandler) -> some View {
+        if #available(iOS 18.0, *) {
+            self.gesture(SidebarPanGesture(handler: handler))
+        } else {
+            self.background(LegacySidebarPanInstaller(handler: handler))
         }
     }
 }
@@ -324,8 +396,8 @@ struct ChatSplitView<Sidebar: View, Content: View>: View {
                     .offset(x: currentOffset)
             }
             #if os(iOS)
-            .gesture(
-                SidebarPanGesture(
+            .sidebarPan(
+                SidebarPanHandler(
                     dragOffset: $dragOffset,
                     isGestureActive: $isGestureActive,
                     isMaskActive: $isMaskActive,

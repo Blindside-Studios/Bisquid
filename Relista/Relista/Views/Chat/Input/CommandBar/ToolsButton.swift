@@ -54,7 +54,7 @@ struct ToolsButton: View {
         .hoverEffect(.highlight)
         #endif
         //.animation(.default, value: anyEnabled)
-        .matchedTransitionSource(id: "tools", in: ToolsTransition)
+        .compatZoomSource(id: "tools", in: ToolsTransition)
         .popover(isPresented: $showPopover) {
             ToolsPopoverContents(onToggle: reevaluateIcon)
                 .presentationCompactAdaptation(.popover)
@@ -64,7 +64,7 @@ struct ToolsButton: View {
             ScrollView(.vertical){
                 ToolsPopoverContents(onToggle: reevaluateIcon)
                     .presentationDetents([.medium])
-                    .navigationTransition(.zoom(sourceID: "tools", in: ToolsTransition))
+                    .compatZoomTransition(sourceID: "tools", in: ToolsTransition)
                     .padding(4)
                 Spacer()
             }
@@ -143,7 +143,7 @@ private struct ToolToggleRow: View {
     var body: some View {
         Toggle(isOn: $isEnabled) {
             HStack(spacing: 10) {
-                Image(systemName: tool.icon)
+                Image(systemName: tool.icon.compatSymbol)
                     .frame(width: 20)
                     .foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 2) {

@@ -144,7 +144,7 @@ private struct MemoryCard: View {
     @ViewBuilder
     private var menuItems: some View {
         Button("Edit", systemImage: "pencil", action: onEdit)
-        Button("Copy", systemImage: "document.on.document") { copy() }
+        Button("Copy", systemImage: "doc.on.doc") { copy() }
         Divider()
         Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
     }

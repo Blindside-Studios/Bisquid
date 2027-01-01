@@ -58,7 +58,7 @@ struct GeneralSettings: View {
             Section(header: Text("Message Rendering"), footer: Text("Formatted shows italics and bold and keeps long chats scrolling smoothly. Rich Text adds headings, lists, tables, code blocks and math, but slows down scrolling in long chats. You can change it for a single message from its toolbar.")){
                 Picker("Render messages as", selection: $defaultRenderMode) {
                     ForEach(MessageRenderMode.allCases) { mode in
-                        Label(mode.title, systemImage: mode.symbol).tag(mode)
+                        Label(mode.title, systemImage: mode.symbol.compatSymbol).tag(mode)
                     }
                 }
             }

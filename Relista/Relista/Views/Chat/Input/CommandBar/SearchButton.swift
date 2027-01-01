@@ -31,7 +31,7 @@ struct SearchButton: View {
                     }
                 }
             } icon: {
-                Image(systemName: useSearch ? "globe.fill" : "globe")
+                Image(systemName: (useSearch ? "globe.fill" : "globe").compatSymbol)
                     .foregroundStyle(useSearch ? .blue : .primary)
                     #if os(macOS)
                     .font(.system(size: 15, weight: .semibold))
